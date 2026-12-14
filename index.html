@@ -43,10 +43,10 @@
     </div>
   </header>
 
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-5">
 
-    <!-- KPI Summary Cards (Bisa diklik untuk filter instan) -->
-    <section class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3" id="kpiContainer">
+    <!-- KPI Summary Cards (8 Kartu: Overall, Monthly Plan Fulfillment, + 6 Tahapan) -->
+    <section class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2.5" id="kpiContainer">
     </section>
 
     <!-- Filter Bar -->
@@ -54,7 +54,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex gap-2">
           <button onclick="switchTab('matrix')" id="tabMatrix" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white">
-            Matriks Varian (6 Tahap)
+            Matriks Varian (Plan vs Actual)
           </button>
           <button onclick="switchTab('docs')" id="tabDocs" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200">
             Checklist Dokumen (GA/STD/BOM)
@@ -62,10 +62,22 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <!-- Filter Tahapan Capaian (BARU) -->
-          <select id="fStage" onchange="onStageFilterChange()" class="text-xs font-medium border border-blue-200 rounded-lg px-3 py-1.5 bg-blue-50/60 text-blue-900 focus:outline-none focus:border-blue-500">
-            <option value="">Semua Tahapan Capaian</option>
-            <optgroup label="Filter Tahap Selesai (✓)">
+          <!-- Filter Bulan Due Date (BARU) -->
+          <div class="flex items-center gap-1.5 bg-indigo-50/70 border border-indigo-200 rounded-lg px-2.5 py-1">
+            <span class="text-[11px] font-semibold text-indigo-800">Bulan Plan:</span>
+            <input type="month" id="fMonth" onchange="onFilterChange()" class="text-xs bg-transparent text-indigo-900 font-medium focus:outline-none">
+          </div>
+
+          <!-- Filter Tahapan Capaian & Planning -->
+          <select id="fStage" onchange="onFilterChange()" class="text-xs font-medium border border-blue-200 rounded-lg px-3 py-1.5 bg-blue-50/60 text-blue-900 focus:outline-none focus:border-blue-500">
+            <option value="">Semua Status & Tahapan</option>
+            <optgroup label="Filter Planning">
+              <option value="has_plan">📌 Ada Target Planning</option>
+              <option value="plan_achieved">🎯 Target Planning Tercapai (100%)</option>
+              <option value="plan_behind">⚠️ Planning Belum Tercapai</option>
+              <option value="overdue">🚨 Overdue (Lewat Due Date)</option>
+            </optgroup>
+            <optgroup label="Capaian Selesai (✓)">
               <option value="done:st_plan">✓ Plan Selesai</option>
               <option value="done:st_des_prod">✓ Design Produk Selesai</option>
               <option value="done:st_des_tools">✓ Design Tools Selesai</option>
@@ -73,7 +85,7 @@
               <option value="done:st_proto">✓ Prototype Selesai</option>
               <option value="done:st_standard">✓ Standard Selesai (100%)</option>
             </optgroup>
-            <optgroup label="Filter Tahap Belum Selesai (○)">
+            <optgroup label="Capaian Belum Selesai (○)">
               <option value="todo:st_plan">○ Plan Belum</option>
               <option value="todo:st_des_prod">○ Design Produk Belum</option>
               <option value="todo:st_des_tools">○ Design Tools Belum</option>
@@ -81,16 +93,12 @@
               <option value="todo:st_proto">○ Prototype Belum</option>
               <option value="todo:st_standard">○ Standard Belum</option>
             </optgroup>
-            <optgroup label="Status Progres">
-              <option value="not_started">Belum Mulai Sama Sekali (0%)</option>
-              <option value="in_progress">Sedang Berjalan (1% – 99%)</option>
-            </optgroup>
           </select>
 
-          <input type="text" id="searchInput" oninput="renderTable()" placeholder="Cari Std Code (misal: WP-HF-N1)..."
-            class="text-xs border border-slate-300 rounded-lg px-3 py-1.5 w-56 focus:outline-none focus:border-blue-500">
+          <input type="text" id="searchInput" oninput="renderTable()" placeholder="Cari Std Code..."
+            class="text-xs border border-slate-300 rounded-lg px-3 py-1.5 w-44 focus:outline-none focus:border-blue-500">
 
-          <button onclick="resetFilters()" class="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-700" title="Reset Semua Filter">
+          <button onclick="resetFilters()" class="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-700">
             Reset
           </button>
         </div>
@@ -148,9 +156,9 @@
           </tbody>
         </table>
       </div>
-      <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 flex justify-between">
+      <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 flex flex-wrap justify-between gap-2">
         <span id="rowCount">Menampilkan 0 varian</span>
-        <span>Klik kartu KPI di atas atau dropdown untuk memfilter tahapan</span>
+        <span>Atas: <b>Actual Capaian</b> (Tombol Hijau) | Bawah: <b>Target Planning</b> (Checkbox Biru)</span>
       </div>
     </section>
 
@@ -179,12 +187,12 @@
     let activeTab = 'matrix';
 
     const STAGES = [
-      { key: 'st_plan', label: 'Plan' },
-      { key: 'st_des_prod', label: 'Des. Produk' },
-      { key: 'st_des_tools', label: 'Des. Tools' },
-      { key: 'st_tools', label: 'Tools' },
-      { key: 'st_proto', label: 'Prototype' },
-      { key: 'st_standard', label: 'Standard' }
+      { key: 'st_plan', planKey: 'pl_plan', label: 'Plan' },
+      { key: 'st_des_prod', planKey: 'pl_des_prod', label: 'Des. Produk' },
+      { key: 'st_des_tools', planKey: 'pl_des_tools', label: 'Des. Tools' },
+      { key: 'st_tools', planKey: 'pl_tools', label: 'Tools' },
+      { key: 'st_proto', planKey: 'pl_proto', label: 'Prototype' },
+      { key: 'st_standard', planKey: 'pl_standard', label: 'Standard' }
     ];
 
     const DOC_COLS = [
@@ -231,17 +239,17 @@
       const select = document.getElementById('fStage');
       const targetVal = stageKey ? `done:${stageKey}` : '';
       select.value = (select.value === targetVal) ? '' : targetVal;
-      renderKPI();
-      renderTable();
+      onFilterChange();
     }
 
-    function onStageFilterChange() {
+    function onFilterChange() {
       renderKPI();
       renderTable();
     }
 
     function resetFilters() {
       document.getElementById('searchInput').value = '';
+      document.getElementById('fMonth').value = '';
       document.getElementById('fStage').value = '';
       document.getElementById('fMeth').value = '';
       document.getElementById('fType').value = '';
@@ -257,17 +265,47 @@
       const total = matrixData.length || 1;
       const container = document.getElementById('kpiContainer');
       const currentStageFilter = document.getElementById('fStage').value;
+      const selectedMonth = document.getElementById('fMonth').value; // Format YYYY-MM
 
+      // 1. Overall Actual Progress
       const avgPct = matrixData.reduce((acc, r) => {
         const done = STAGES.filter(s => r[s.key] === true).length;
         return acc + (done / 6);
       }, 0) / total * 100;
 
+      // 2. Kalkulasi Persentase Planning Tercapai (Filter berdasarkan Bulan jika dipilih)
+      const planScope = selectedMonth
+        ? matrixData.filter(r => r.due_date && String(r.due_date).startsWith(selectedMonth))
+        : matrixData;
+
+      let totalPlannedTasks = 0;
+      let achievedPlannedTasks = 0;
+
+      planScope.forEach(r => {
+        STAGES.forEach(s => {
+          if (r[s.planKey] === true) {
+            totalPlannedTasks++;
+            if (r[s.key] === true) achievedPlannedTasks++;
+          }
+        });
+      });
+
+      const planFulfillmentPct = totalPlannedTasks > 0
+        ? ((achievedPlannedTasks / totalPlannedTasks) * 100).toFixed(1)
+        : '0.0';
+      const monthLabel = selectedMonth ? `BULAN ${selectedMonth}` : 'PLAN FULFILLMENT';
+
       let html = `
-        <div onclick="toggleKpiStageFilter('')" class="kpi-card bg-blue-600 text-white p-3.5 rounded-xl shadow-sm ${currentStageFilter === '' ? 'ring-2 ring-blue-300' : 'opacity-90'}">
-          <div class="text-[11px] opacity-80 font-medium">OVERALL PROGRESS</div>
-          <div class="text-xl font-bold mt-1">${avgPct.toFixed(1)}%</div>
-          <div class="text-[11px] opacity-80 mt-0.5">${matrixData.length} Total Varian</div>
+        <div onclick="toggleKpiStageFilter('')" class="kpi-card bg-blue-600 text-white p-3 rounded-xl shadow-sm ${currentStageFilter === '' ? 'ring-2 ring-blue-300' : 'opacity-90'}">
+          <div class="text-[10px] opacity-85 font-semibold uppercase">OVERALL ACTUAL</div>
+          <div class="text-lg font-bold mt-1">${avgPct.toFixed(1)}%</div>
+          <div class="text-[10px] opacity-80 mt-0.5">${matrixData.length} Total Varian</div>
+        </div>
+
+        <div onclick="document.getElementById('fStage').value='plan_achieved'; onFilterChange();" class="kpi-card bg-indigo-600 text-white p-3 rounded-xl shadow-sm ${currentStageFilter === 'plan_achieved' ? 'ring-2 ring-indigo-300' : ''}">
+          <div class="text-[10px] opacity-85 font-semibold uppercase truncate" title="${monthLabel}">${monthLabel}</div>
+          <div class="text-lg font-bold mt-1">${planFulfillmentPct}%</div>
+          <div class="text-[10px] opacity-85 mt-0.5">${achievedPlannedTasks} / ${totalPlannedTasks} Target</div>
         </div>
       `;
 
@@ -276,12 +314,12 @@
         const pct = ((count / total) * 100).toFixed(0);
         const isSelected = currentStageFilter === `done:${s.key}`;
         html += `
-          <div onclick="toggleKpiStageFilter('${s.key}')" class="kpi-card bg-white p-3.5 rounded-xl border shadow-sm ${isSelected ? 'border-blue-600 ring-2 ring-blue-500/20 bg-blue-50/30' : 'border-slate-200'}">
+          <div onclick="toggleKpiStageFilter('${s.key}')" class="kpi-card bg-white p-3 rounded-xl border shadow-sm ${isSelected ? 'border-blue-600 ring-2 ring-blue-500/20 bg-blue-50/30' : 'border-slate-200'}">
             <div class="flex items-center justify-between">
-              <span class="text-[11px] text-slate-500 font-semibold uppercase">${s.label}</span>
-              ${isSelected ? '<span class="text-[10px] font-bold text-blue-600">FILTER</span>' : ''}
+              <span class="text-[10px] text-slate-500 font-semibold uppercase">${s.label}</span>
+              ${isSelected ? '<span class="text-[9px] font-bold text-blue-600">FILTER</span>' : ''}
             </div>
-            <div class="text-lg font-bold text-slate-800 mt-1">${count} <span class="text-xs font-normal text-slate-400">/ ${matrixData.length}</span></div>
+            <div class="text-base font-bold text-slate-800 mt-1">${count} <span class="text-[11px] font-normal text-slate-400">/ ${matrixData.length}</span></div>
             <div class="w-full bg-slate-100 h-1.5 rounded-full mt-2 overflow-hidden">
               <div class="bg-blue-600 h-full" style="width: ${pct}%"></div>
             </div>
@@ -304,6 +342,7 @@
 
     function renderTable() {
       const q = document.getElementById('searchInput').value.toLowerCase();
+      const fMonth = document.getElementById('fMonth').value;
       const fStage = document.getElementById('fStage').value;
       const fMeth = document.getElementById('fMeth').value;
       const fType = document.getElementById('fType').value;
@@ -311,9 +350,11 @@
       const fNArch = document.getElementById('fNArch').value;
       const fPress = document.getElementById('fPress').value;
       const fSize = document.getElementById('fSize').value;
+      const todayStr = new Date().toISOString().split('T')[0];
 
       const filtered = matrixData.filter(r => {
         if (q && !String(r.std_code).toLowerCase().includes(q)) return false;
+        if (fMonth && (!r.due_date || !String(r.due_date).startsWith(fMonth))) return false;
         if (fMeth && r.meth !== fMeth) return false;
         if (fType && r.type !== fType) return false;
         if (fArch && r.arch !== fArch) return false;
@@ -321,20 +362,24 @@
         if (fPress && r.press !== fPress) return false;
         if (fSize && r.size !== fSize) return false;
 
-        // Logika Filter Tahapan Capaian
         if (fStage) {
-          if (fStage.startsWith('done:')) {
+          const plannedStages = STAGES.filter(s => r[s.planKey] === true);
+          const allPlanDone = plannedStages.length > 0 && plannedStages.every(s => r[s.key] === true);
+
+          if (fStage === 'has_plan') {
+            if (plannedStages.length === 0) return false;
+          } else if (fStage === 'plan_achieved') {
+            if (!allPlanDone) return false;
+          } else if (fStage === 'plan_behind') {
+            if (plannedStages.length === 0 || allPlanDone) return false;
+          } else if (fStage === 'overdue') {
+            if (!r.due_date || r.due_date >= todayStr || allPlanDone || plannedStages.length === 0) return false;
+          } else if (fStage.startsWith('done:')) {
             const key = fStage.split(':')[1];
             if (r[key] !== true) return false;
           } else if (fStage.startsWith('todo:')) {
             const key = fStage.split(':')[1];
             if (r[key] === true) return false;
-          } else if (fStage === 'not_started') {
-            const doneCount = STAGES.filter(s => r[s.key] === true).length;
-            if (doneCount !== 0) return false;
-          } else if (fStage === 'in_progress') {
-            const doneCount = STAGES.filter(s => r[s.key] === true).length;
-            if (doneCount === 0 || doneCount === 6) return false;
           }
         }
         return true;
@@ -349,7 +394,8 @@
             <th class="py-3 px-3">No</th>
             <th class="py-3 px-3">Std Code</th>
             <th class="py-3 px-3">Spesifikasi Varian (Kiri)</th>
-            <th class="py-3 px-3 text-center">Capaian Engineering (Kanan)</th>
+            <th class="py-3 px-3 text-center">Capaian Actual (Atas) & Planning Target (Bawah)</th>
+            <th class="py-3 px-3 text-center">Due Date</th>
             <th class="py-3 px-3 text-right">Progress</th>
           </tr>
         `;
@@ -357,25 +403,59 @@
         tbody.innerHTML = filtered.map(row => {
           const doneCount = STAGES.filter(s => row[s.key] === true).length;
           const pct = Math.round((doneCount / 6) * 100);
+          const dueVal = row.due_date ? String(row.due_date).slice(0, 10) : '';
+          const plannedStages = STAGES.filter(s => row[s.planKey] === true);
+          const allPlanDone = plannedStages.length > 0 && plannedStages.every(s => row[s.key] === true);
+          const isOverdue = dueVal && dueVal < todayStr && plannedStages.length > 0 && !allPlanDone;
+
           return `
-            <tr class="hover:bg-blue-50/40">
-              <td class="py-2.5 px-3 text-slate-400">${row.no}</td>
-              <td class="py-2.5 px-3 font-mono font-semibold text-blue-700">${row.std_code}</td>
-              <td class="py-2.5 px-3 text-slate-600">
-                <span class="font-medium text-slate-800">${row.meth}</span> • ${row.type} • ${row.arch} (${row.n_arch}) • ${row.press} • <span class="font-semibold">${row.size}</span>
+            <tr class="hover:bg-blue-50/40 ${isOverdue ? 'bg-rose-50/30' : ''}">
+              <td class="py-2.5 px-3 text-slate-400 align-middle">${row.no}</td>
+              <td class="py-2.5 px-3 font-mono font-semibold text-blue-700 align-middle">${row.std_code}</td>
+              <td class="py-2.5 px-3 text-slate-600 align-middle">
+                <div class="font-medium text-slate-800">${row.meth} • ${row.type}</div>
+                <div class="text-[11px] text-slate-500">${row.arch} (${row.n_arch}) • ${row.press} • <span class="font-semibold text-slate-700">${row.size}</span></div>
               </td>
               <td class="py-2.5 px-3">
-                <div class="flex items-center justify-center gap-1.5 flex-wrap">
+                <div class="grid grid-cols-6 gap-1.5 min-w-[430px]">
                   ${STAGES.map(s => {
-                    const active = row[s.key] === true;
-                    return `<button onclick="toggleStage('${row.std_code}', '${s.key}')"
-                      class="stage-pill px-2.5 py-1 rounded-md text-[11px] font-medium border ${
-                        active ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-500 border-slate-200 hover:border-blue-400'
-                      }">${active ? '✓ ' : ''}${s.label}</button>`;
+                    const isActual = row[s.key] === true;
+                    const isPlanned = row[s.planKey] === true;
+                    return `
+                      <div class="flex flex-col items-center gap-1">
+                        <!-- Baris Atas: Tombol Capaian Actual -->
+                        <button onclick="toggleStage('${row.std_code}', '${s.key}')"
+                          class="stage-pill w-full py-1 px-1 rounded text-[10px] font-medium border truncate ${
+                            isActual ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-500 border-slate-200 hover:border-blue-400'
+                          }" title="Capaian Actual: ${s.label}">
+                          ${isActual ? '✓ ' : ''}${s.label}
+                        </button>
+                        <!-- Baris Bawah: Form Checklist Planning Capaian -->
+                        <label class="flex items-center justify-center gap-1 w-full py-0.5 px-1 rounded border text-[10px] cursor-pointer select-none ${
+                          isPlanned
+                            ? (isActual ? 'bg-emerald-50 border-emerald-200 text-emerald-700 font-semibold' : 'bg-indigo-50 border-indigo-200 text-indigo-700 font-semibold')
+                            : 'bg-slate-50/70 border-slate-100 text-slate-400 hover:border-indigo-200'
+                        }" title="Checklist Target Planning: ${s.label}">
+                          <input type="checkbox" ${isPlanned ? 'checked' : ''} onchange="togglePlan('${row.std_code}', '${s.planKey}')"
+                            class="w-3 h-3 rounded accent-indigo-600 cursor-pointer">
+                          <span>Plan</span>
+                        </label>
+                      </div>
+                    `;
                   }).join('')}
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-semibold ${pct === 100 ? 'text-emerald-600' : 'text-slate-700'}">${pct}%</td>
+              <!-- Kolom Akhir: Tanggal Due Date -->
+              <td class="py-2.5 px-3 text-center align-middle">
+                <input type="date" value="${dueVal}" onchange="updateDueDate('${row.std_code}', this.value)"
+                  class="text-[11px] border rounded-md px-2 py-1 focus:outline-none focus:border-blue-500 ${
+                    isOverdue ? 'border-rose-300 bg-rose-50 text-rose-700 font-semibold' :
+                    allPlanDone ? 'border-emerald-300 bg-emerald-50 text-emerald-700 font-medium' :
+                    dueVal ? 'border-indigo-200 bg-indigo-50/40 text-slate-700' : 'border-slate-200 text-slate-400'
+                  }">
+                ${isOverdue ? '<div class="text-[9px] font-bold text-rose-600 mt-0.5">OVERDUE</div>' : ''}
+              </td>
+              <td class="py-2.5 px-3 text-right font-semibold align-middle ${pct === 100 ? 'text-emerald-600' : 'text-slate-700'}">${pct}%</td>
             </tr>
           `;
         }).join('');
@@ -423,32 +503,60 @@
       document.getElementById('rowCount').textContent = `Menampilkan ${filtered.length} dari ${matrixData.length} varian`;
     }
 
-    async function toggleStage(stdCode, stageKey) {
-      const row = matrixData.find(r => r.std_code === stdCode);
-      if (!row) return;
-      row[stageKey] = !row[stageKey];
-      renderKPI();
-      renderTable();
-
+    async function syncRowToSheets(row) {
       setStatus('Menyimpan...', 'loading');
       try {
         await fetch(API_URL, {
           method: 'POST',
           body: JSON.stringify({
             target: 'matrix',
-            std_code: stdCode,
+            std_code: row.std_code,
             st_plan: !!row.st_plan,
             st_des_prod: !!row.st_des_prod,
             st_des_tools: !!row.st_des_tools,
             st_tools: !!row.st_tools,
             st_proto: !!row.st_proto,
-            st_standard: !!row.st_standard
+            st_standard: !!row.st_standard,
+            pl_plan: !!row.pl_plan,
+            pl_des_prod: !!row.pl_des_prod,
+            pl_des_tools: !!row.pl_des_tools,
+            pl_tools: !!row.pl_tools,
+            pl_proto: !!row.pl_proto,
+            pl_standard: !!row.pl_standard,
+            due_date: row.due_date || ''
           })
         });
         setStatus('Tersimpan ke Sheets', 'ok');
       } catch (e) {
         setStatus('Gagal Menyimpan', 'err');
       }
+    }
+
+    function toggleStage(stdCode, stageKey) {
+      const row = matrixData.find(r => r.std_code === stdCode);
+      if (!row) return;
+      row[stageKey] = !row[stageKey];
+      renderKPI();
+      renderTable();
+      syncRowToSheets(row);
+    }
+
+    function togglePlan(stdCode, planKey) {
+      const row = matrixData.find(r => r.std_code === stdCode);
+      if (!row) return;
+      row[planKey] = !row[planKey];
+      renderKPI();
+      renderTable();
+      syncRowToSheets(row);
+    }
+
+    function updateDueDate(stdCode, dateVal) {
+      const row = matrixData.find(r => r.std_code === stdCode);
+      if (!row) return;
+      row.due_date = dateVal;
+      renderKPI();
+      renderTable();
+      syncRowToSheets(row);
     }
 
     async function toggleDoc(stdCode, docKey) {
