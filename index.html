@@ -10,6 +10,8 @@
     body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
     .stage-pill { transition: all 0.15s ease; }
     .stage-pill:hover { transform: translateY(-1px); }
+    .kpi-card { transition: all 0.15s ease; cursor: pointer; }
+    .kpi-card:hover { transform: translateY(-2px); }
   </style>
 </head>
 <body class="text-slate-800">
@@ -43,7 +45,7 @@
 
   <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
 
-    <!-- KPI Summary Cards -->
+    <!-- KPI Summary Cards (Bisa diklik untuk filter instan) -->
     <section class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3" id="kpiContainer">
     </section>
 
@@ -58,10 +60,43 @@
             Checklist Dokumen (GA/STD/BOM)
           </button>
         </div>
-        <input type="text" id="searchInput" oninput="renderTable()" placeholder="Cari Std Code (misal: WP-HF-N1)..."
-          class="text-xs border border-slate-300 rounded-lg px-3 py-1.5 w-64 focus:outline-none focus:border-blue-500">
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Filter Tahapan Capaian (BARU) -->
+          <select id="fStage" onchange="onStageFilterChange()" class="text-xs font-medium border border-blue-200 rounded-lg px-3 py-1.5 bg-blue-50/60 text-blue-900 focus:outline-none focus:border-blue-500">
+            <option value="">Semua Tahapan Capaian</option>
+            <optgroup label="Filter Tahap Selesai (✓)">
+              <option value="done:st_plan">✓ Plan Selesai</option>
+              <option value="done:st_des_prod">✓ Design Produk Selesai</option>
+              <option value="done:st_des_tools">✓ Design Tools Selesai</option>
+              <option value="done:st_tools">✓ Tools Selesai</option>
+              <option value="done:st_proto">✓ Prototype Selesai</option>
+              <option value="done:st_standard">✓ Standard Selesai (100%)</option>
+            </optgroup>
+            <optgroup label="Filter Tahap Belum Selesai (○)">
+              <option value="todo:st_plan">○ Plan Belum</option>
+              <option value="todo:st_des_prod">○ Design Produk Belum</option>
+              <option value="todo:st_des_tools">○ Design Tools Belum</option>
+              <option value="todo:st_tools">○ Tools Belum</option>
+              <option value="todo:st_proto">○ Prototype Belum</option>
+              <option value="todo:st_standard">○ Standard Belum</option>
+            </optgroup>
+            <optgroup label="Status Progres">
+              <option value="not_started">Belum Mulai Sama Sekali (0%)</option>
+              <option value="in_progress">Sedang Berjalan (1% – 99%)</option>
+            </optgroup>
+          </select>
+
+          <input type="text" id="searchInput" oninput="renderTable()" placeholder="Cari Std Code (misal: WP-HF-N1)..."
+            class="text-xs border border-slate-300 rounded-lg px-3 py-1.5 w-56 focus:outline-none focus:border-blue-500">
+
+          <button onclick="resetFilters()" class="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-700" title="Reset Semua Filter">
+            Reset
+          </button>
+        </div>
       </div>
 
+      <!-- Filter 6 Parameter Varian -->
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-1">
         <select id="fMeth" onchange="renderTable()" class="text-xs border border-slate-200 rounded-lg p-2 bg-slate-50">
           <option value="">Semua Meth.</option>
@@ -115,7 +150,7 @@
       </div>
       <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 flex justify-between">
         <span id="rowCount">Menampilkan 0 varian</span>
-        <span>Klik tombol tahapan untuk menyimpan langsung ke Google Sheets</span>
+        <span>Klik kartu KPI di atas atau dropdown untuk memfilter tahapan</span>
       </div>
     </section>
 
@@ -192,16 +227,44 @@
       }
     }
 
+    function toggleKpiStageFilter(stageKey) {
+      const select = document.getElementById('fStage');
+      const targetVal = stageKey ? `done:${stageKey}` : '';
+      select.value = (select.value === targetVal) ? '' : targetVal;
+      renderKPI();
+      renderTable();
+    }
+
+    function onStageFilterChange() {
+      renderKPI();
+      renderTable();
+    }
+
+    function resetFilters() {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('fStage').value = '';
+      document.getElementById('fMeth').value = '';
+      document.getElementById('fType').value = '';
+      document.getElementById('fArch').value = '';
+      document.getElementById('fNArch').value = '';
+      document.getElementById('fPress').value = '';
+      document.getElementById('fSize').value = '';
+      renderKPI();
+      renderTable();
+    }
+
     function renderKPI() {
       const total = matrixData.length || 1;
       const container = document.getElementById('kpiContainer');
+      const currentStageFilter = document.getElementById('fStage').value;
+
       const avgPct = matrixData.reduce((acc, r) => {
         const done = STAGES.filter(s => r[s.key] === true).length;
         return acc + (done / 6);
       }, 0) / total * 100;
 
       let html = `
-        <div class="bg-blue-600 text-white p-3.5 rounded-xl shadow-sm">
+        <div onclick="toggleKpiStageFilter('')" class="kpi-card bg-blue-600 text-white p-3.5 rounded-xl shadow-sm ${currentStageFilter === '' ? 'ring-2 ring-blue-300' : 'opacity-90'}">
           <div class="text-[11px] opacity-80 font-medium">OVERALL PROGRESS</div>
           <div class="text-xl font-bold mt-1">${avgPct.toFixed(1)}%</div>
           <div class="text-[11px] opacity-80 mt-0.5">${matrixData.length} Total Varian</div>
@@ -211,9 +274,13 @@
       STAGES.forEach(s => {
         const count = matrixData.filter(r => r[s.key] === true).length;
         const pct = ((count / total) * 100).toFixed(0);
+        const isSelected = currentStageFilter === `done:${s.key}`;
         html += `
-          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
-            <div class="text-[11px] text-slate-500 font-semibold uppercase">${s.label}</div>
+          <div onclick="toggleKpiStageFilter('${s.key}')" class="kpi-card bg-white p-3.5 rounded-xl border shadow-sm ${isSelected ? 'border-blue-600 ring-2 ring-blue-500/20 bg-blue-50/30' : 'border-slate-200'}">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] text-slate-500 font-semibold uppercase">${s.label}</span>
+              ${isSelected ? '<span class="text-[10px] font-bold text-blue-600">FILTER</span>' : ''}
+            </div>
             <div class="text-lg font-bold text-slate-800 mt-1">${count} <span class="text-xs font-normal text-slate-400">/ ${matrixData.length}</span></div>
             <div class="w-full bg-slate-100 h-1.5 rounded-full mt-2 overflow-hidden">
               <div class="bg-blue-600 h-full" style="width: ${pct}%"></div>
@@ -237,6 +304,7 @@
 
     function renderTable() {
       const q = document.getElementById('searchInput').value.toLowerCase();
+      const fStage = document.getElementById('fStage').value;
       const fMeth = document.getElementById('fMeth').value;
       const fType = document.getElementById('fType').value;
       const fArch = document.getElementById('fArch').value;
@@ -252,6 +320,23 @@
         if (fNArch && r.n_arch !== fNArch) return false;
         if (fPress && r.press !== fPress) return false;
         if (fSize && r.size !== fSize) return false;
+
+        // Logika Filter Tahapan Capaian
+        if (fStage) {
+          if (fStage.startsWith('done:')) {
+            const key = fStage.split(':')[1];
+            if (r[key] !== true) return false;
+          } else if (fStage.startsWith('todo:')) {
+            const key = fStage.split(':')[1];
+            if (r[key] === true) return false;
+          } else if (fStage === 'not_started') {
+            const doneCount = STAGES.filter(s => r[s.key] === true).length;
+            if (doneCount !== 0) return false;
+          } else if (fStage === 'in_progress') {
+            const doneCount = STAGES.filter(s => r[s.key] === true).length;
+            if (doneCount === 0 || doneCount === 6) return false;
+          }
+        }
         return true;
       });
 
